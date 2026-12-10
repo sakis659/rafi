@@ -1,8 +1,8 @@
 {
   "name": "Ράφι",
   "site": "https://rafi-82r.pages.dev",
-  "updated": "2026-12-09",
-  "public": false,
+  "updated": "2026-12-10",
+  "public": true,
   "affiliate_enabled": false,
   "languages": ["el"],
   "ui": {
