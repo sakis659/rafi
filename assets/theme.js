@@ -1,0 +1,1 @@
+var e=document.documentElement;document.querySelector(`.theme`).addEventListener(`click`,()=>{let t=e.dataset.theme??(matchMedia(`(prefers-color-scheme: dark)`).matches?`dark`:`light`);e.dataset.theme=t===`dark`?`light`:`dark`;try{localStorage.setItem(`theme`,e.dataset.theme)}catch{}});

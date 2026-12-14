@@ -1,0 +1,600 @@
+/*
+  style.css: η εμφάνιση της σελίδας.
+
+  Σειρά: χρώματα, βασικά, ταινία, μενού, σκηνή με το 3D, συρτάρια, οδηγοί σε στήλες, "Έρχονται",
+  "Πώς γράφονται", υποσέλιδο, κινητό.
+
+  light-dark(α, β): το α ισχύει στο φωτεινό θέμα και το β στο σκοτεινό.
+*/
+@import '@fontsource-variable/commissioner';
+
+:root {
+  color-scheme: light dark;
+
+  /* Ο τοίχος του φαρμακείου. Πρέπει να μοιάζει με το χρώμα του τοίχου στο 3D. */
+  --wall: #0f3a2e;
+  --wall-deep: #092820;
+  /* Κεχριμπάρι: το χρώμα του γυαλιού, για κουμπιά και τονισμό. */
+  --amber: #f2a541;
+  --amber-ink: #2a1503;
+  /* Τα γράμματα πάνω στον τοίχο και τα κουμπιά. Χωριστά, για να αλλάζουν αν ο τοίχος γίνει ανοιχτός. */
+  --on-wall: #ffffff;
+  --on-wall-soft: #d5e5dd;
+  --on-wall-accent: var(--amber);
+  --on-deep-soft: #cfdfd7;
+  --button: var(--amber);
+  --button-hover: #ffc069;
+  --button-ink: var(--amber-ink);
+  /* Τα χρώματα κάτω από τη σκηνή. */
+  --page: light-dark(#ffffff, #10201a);
+  --ink: light-dark(#17221d, #edf3ef);
+  --line: light-dark(#cbd6d0, #2f463c);
+  /* Πλάτος του μενού και της σκηνής. Σε μεγάλες οθόνες απλώνει, για να μην πέφτει το κείμενο στο ράφι. */
+  --stage-width: min(100% - 40px, max(1200px, 88vw));
+  --wood: #8a4f22;
+  --wood-dark: #5f3313;
+
+  font-family: 'Commissioner Variable', 'Segoe UI', sans-serif;
+  font-size: 17px;
+  line-height: 1.55;
+  color: var(--ink);
+  background: var(--page);
+}
+
+/* Το κουμπί θέματος γράφει data-theme στο <html> και υπερισχύει της ρύθμισης του υπολογιστή. */
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+/* Το padding μετρά μέσα στο πλάτος. */
+* {
+  box-sizing: border-box;
+}
+
+/* Αφήνει χώρο για το σταθερό μενού όταν πατάς έναν σύνδεσμο του μενού. */
+html {
+  scroll-padding-top: 64px;
+}
+
+body {
+  margin: 0;
+}
+
+h1,
+h2 {
+  margin: 0;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.06;
+  text-wrap: balance;
+}
+
+h2 {
+  font-size: clamp(2rem, 4vw, 3.1rem);
+}
+
+::selection {
+  color: var(--amber-ink);
+  background: var(--amber);
+}
+
+/* Φαίνεται ποιο στοιχείο είναι ενεργό όταν κινείσαι με το Tab. */
+:focus-visible {
+  outline: 3px solid var(--amber);
+  outline-offset: 3px;
+}
+
+/* Η κεντρική στήλη που μοιράζονται όλες οι ενότητες. */
+.band {
+  width: min(100% - 40px, 1200px);
+  margin-inline: auto;
+}
+
+/* ---------- Ταινία ---------- */
+
+/* Μόνο στα πρόχειρα, για να μην τα μπερδέψει κανείς με δημοσιευμένο οδηγό. */
+.banner {
+  margin: 0;
+  padding: 10px 20px;
+  font-weight: 650;
+  text-align: center;
+  color: var(--amber-ink);
+  background: var(--amber);
+}
+
+/* ---------- Μενού ---------- */
+
+.top {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  color: #fff;
+  background: var(--wall-deep);
+}
+
+.top nav {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  width: var(--stage-width);
+  height: 64px;
+  margin-inline: auto;
+}
+
+.top a {
+  padding: 10px 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.top a:hover {
+  color: var(--amber);
+}
+
+/* margin-right: auto σπρώχνει τα υπόλοιπα στη δεξιά άκρη. */
+.top .logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-right: auto;
+  font-size: 1.5rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.logo svg {
+  width: 26px;
+  height: 30px;
+}
+
+.theme {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-right: -10px;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.theme svg {
+  width: 20px;
+}
+
+/* ---------- Σκηνή με το 3D ράφι ---------- */
+
+.stage {
+  color: var(--on-wall);
+  background: var(--wall);
+}
+
+/* Ο καμβάς κολλάει στην οθόνη (sticky) όσο περνούν τα βήματα από μπροστά του. */
+.backdrop {
+  position: sticky;
+  top: 64px;
+  height: calc(100svh - 64px);
+  overflow: hidden;
+  /* Η εικόνα φαίνεται όσο φορτώνει το 3D, ή αν ο browser δεν το υποστηρίζει. */
+  background: var(--wall) url('/rafia/arxiki.webp') right center / cover no-repeat;
+}
+
+.backdrop canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 0.6s;
+}
+
+.backdrop.ready canvas {
+  opacity: 1;
+}
+
+/* Κάθε βήμα έχει το κείμενο ενός ραφιού, που μένει κολλημένο (sticky) στην ίδια θέση.
+   Τα βήματα πατούν λίγο το ένα πάνω στο άλλο. Έτσι, όσο αλλάζει το ράφι, είναι στη θέση
+   τους και τα δύο κείμενα: η main.js σβήνει το παλιό και ανάβει το νέο.
+
+   --view: το ύψος της οθόνης κάτω από το μενού.
+   --change: πόσο σκρολάρισμα κρατά η αλλαγή από ένα ράφι στο επόμενο.
+   --stay: πόσο σκρολάρισμα μένει ακίνητο το κάθε ράφι.
+   pointer-events: none = τα κλικ περνούν στα προϊόντα που είναι από πίσω. */
+.step {
+  --view: calc(100svh - 64px);
+  --change: 75svh;
+  --stay: 65svh;
+  position: relative;
+  height: calc(var(--change) + var(--stay) + var(--change) + var(--view));
+  margin-top: calc(-1 * (var(--view) + var(--change)));
+  /* Το μενού "Οδηγοί" πηγαίνει εκεί που η αλλαγή έχει τελειώσει, όχι εκεί που αρχίζει. */
+  scroll-margin-top: calc(-1 * var(--change));
+  pointer-events: none;
+}
+
+/* Το πρώτο βήμα ανεβαίνει πάνω στον καμβά, αντί να ξεκινά από κάτω του. */
+.step.first {
+  --stay: 30svh;
+  height: calc(var(--stay) + var(--change) + var(--view));
+  margin-top: calc(-1 * var(--view));
+}
+
+.step:last-child {
+  --stay: 30svh;
+  height: calc(var(--change) + var(--stay) + var(--view));
+}
+
+.panel {
+  position: sticky;
+  top: 64px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 20px;
+  width: var(--stage-width);
+  height: calc(100svh - 64px);
+  margin-inline: auto;
+}
+
+/* Το κείμενο πιάνει το αριστερό μέρος. Το ράφι είναι δεξιά. */
+.panel > * {
+  max-width: min(44%, max(540px, 33vw));
+  margin: 0;
+}
+
+.panel h1,
+.panel h2 {
+  font-size: clamp(2.2rem, 4.1vw, 5.2rem);
+}
+
+.panel p {
+  max-width: min(40%, max(480px, 27vw));
+  font-size: clamp(1.2rem, 1.2vw, 1.8rem);
+  color: var(--on-wall-soft);
+  text-wrap: pretty;
+}
+
+.panel small {
+  font-size: 1rem;
+  color: var(--on-wall-soft);
+}
+
+/* Τα κουμπιά ξαναπαίρνουν τα κλικ που έκοψε το .step. */
+.button {
+  padding: 13px 24px;
+  font-weight: 700;
+  color: var(--button-ink);
+  background: var(--button);
+  border-radius: 8px;
+  text-decoration: none;
+  pointer-events: auto;
+  transition: background 0.2s;
+}
+
+.button:hover {
+  background: var(--button-hover);
+}
+
+/* .away (το βάζει η main.js): το κείμενο είναι σβηστό, άρα και το κουμπί του δεν πατιέται. */
+.away .button {
+  pointer-events: none;
+}
+
+/* ---------- Κατηγορίες: τα συρτάρια ---------- */
+
+#kategories {
+  padding-top: clamp(72px, 10vw, 128px);
+}
+
+/* Το έπιπλο που κρατά τα συρτάρια. */
+.drawers {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+  margin-top: 36px;
+  padding: 12px;
+  background: var(--wood-dark);
+  border-radius: 10px;
+}
+
+.drawer {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 22px;
+  min-height: 230px;
+  padding: 28px 20px;
+  background: var(--wood);
+  border-radius: 4px;
+  text-decoration: none;
+  /* Μια λεπτή φωτεινή ακμή πάνω, εκεί που πέφτει το φως στο ξύλο. */
+  box-shadow: inset 0 1px 0 #b57a45;
+  transition:
+    transform 0.35s cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Με το ποντίκι το συρτάρι ανοίγει λίγο προς τα έξω. */
+.drawer:hover,
+.drawer:focus-visible {
+  transform: translateY(6px) scale(1.015);
+  box-shadow:
+    inset 0 1px 0 #c98d56,
+    0 18px 26px -8px rgb(20 8 0 / 0.65);
+}
+
+/* Η χάρτινη ετικέτα μέσα σε ορειχάλκινο πλαίσιο. */
+.tag {
+  display: block;
+  width: min(100%, 400px);
+  padding: 14px 18px;
+  color: #3f3a30;
+  background: #fffdf8;
+  border: 4px solid #c9a253;
+  border-radius: 4px;
+  text-align: center;
+  line-height: 1.35;
+}
+
+.tag b {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 1.65rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #17221d;
+}
+
+/* Το πόμολο του συρταριού, φτιαγμένο μόνο με CSS. */
+.drawer::after {
+  content: '';
+  width: 74px;
+  height: 24px;
+  background: linear-gradient(#e3c47c, #9b7430);
+  border-radius: 6px 6px 37px 37px;
+  box-shadow: 0 5px 7px rgb(30 12 0 / 0.45);
+}
+
+/* ---------- Οδηγοί σε δύο στήλες ---------- */
+
+/* Στην αρχική (όσοι δεν χωρούν στο ράφι) και στο τέλος κάθε οδηγού. */
+
+.others {
+  padding-bottom: clamp(64px, 8vw, 110px);
+}
+
+.others > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 28px;
+  margin-top: 28px;
+}
+
+.others a {
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.3;
+  color: inherit;
+  text-decoration: none;
+  text-wrap: balance;
+}
+
+.others a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.others img {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-bottom: 14px;
+  border-radius: 10px;
+}
+
+/* Στην αρχική έρχεται αμέσως μετά το ράφι και θέλει αέρα από πάνω. */
+.stage + .others {
+  padding: clamp(72px, 10vw, 128px) 0 0;
+}
+
+/* ---------- Έρχονται ---------- */
+
+.soon {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 32px 64px;
+  padding: clamp(72px, 10vw, 128px) 0;
+}
+
+.soon ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.soon li {
+  padding: 15px 0;
+  font-size: clamp(1.2rem, 2vw, 1.5rem);
+  font-weight: 550;
+  line-height: 1.3;
+  border-bottom: 1px solid var(--line);
+}
+
+.soon li:first-child {
+  padding-top: 4px;
+}
+
+/* ---------- Πώς γράφονται ---------- */
+
+.how {
+  color: var(--on-wall);
+  background: var(--wall);
+  padding: clamp(72px, 10vw, 120px) 0;
+}
+
+.how .band {
+  display: grid;
+  grid-template-columns: 1fr 1.25fr;
+  gap: 40px 72px;
+}
+
+.how p {
+  max-width: 36ch;
+  margin: 18px 0 0;
+  font-size: 1.15rem;
+  color: var(--on-wall-soft);
+}
+
+.how dl {
+  margin: 0;
+}
+
+.how dt {
+  font-size: 1.3rem;
+  font-weight: 750;
+  line-height: 1.25;
+  color: var(--on-wall-accent);
+}
+
+.how dd {
+  max-width: 56ch;
+  margin: 6px 0 30px;
+  text-wrap: pretty; /* να μη μένει μία λέξη μόνη στην τελευταία γραμμή */
+  color: var(--on-wall-soft);
+}
+
+.how dd:last-child {
+  margin-bottom: 0;
+}
+
+/* ---------- Υποσέλιδο ---------- */
+
+footer {
+  color: var(--on-deep-soft);
+  background: var(--wall-deep);
+  padding: 48px 0;
+}
+
+footer .band {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 28px 64px;
+}
+
+footer b {
+  font-size: 1.4rem;
+  color: #fff;
+}
+
+footer p {
+  max-width: 56ch;
+  margin: 8px 0 0;
+}
+
+footer ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 22px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+footer a {
+  display: inline-block;
+  padding: 8px 0;
+  color: var(--amber);
+}
+
+/* ---------- Μικρές και όρθιες οθόνες ---------- */
+
+/* Όρθια οθόνη: κείμενο πάνω, ράφι κάτω. */
+@media (max-width: 800px), (max-aspect-ratio: 1/1) {
+  .backdrop {
+    background-image: url('/rafia/arxiki-orthia.webp');
+    background-position: center;
+  }
+
+  /* Σκιά πίσω από το κείμενο. Κρύβει τα ράφια που είναι πιο πάνω από αυτό που βλέπουμε.
+     Το --shade το γράφει η main.js: 0 = καθόλου σκιά, 1 = πλήρης. */
+  .backdrop::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(var(--wall) 45%, transparent 58%);
+    opacity: var(--shade, 0);
+    pointer-events: none;
+  }
+
+  .panel {
+    justify-content: flex-start;
+    gap: 14px;
+    padding-top: clamp(20px, 4svh, 64px);
+  }
+
+  .panel > *,
+  .panel p {
+    max-width: 620px;
+  }
+
+  .panel h1,
+  .panel h2 {
+    font-size: clamp(1.75rem, 6.4vw, 3.2rem);
+  }
+
+  .panel p {
+    font-size: 1.05rem;
+  }
+}
+
+@media (max-width: 800px) {
+  .soon,
+  .how .band,
+  .others > div {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  .top nav {
+    gap: 16px;
+    font-size: 0.94rem;
+  }
+
+  /* Στο κινητό κρατάμε τα δύο βασικά. Το "Πώς γράφουμε" υπάρχει στην αρχική, πιο κάτω.
+     Το $= σημαίνει "τελειώνει σε", γιατί στους οδηγούς ο σύνδεσμος είναι /#pos. */
+  .top a[href$='#pos'] {
+    display: none;
+  }
+
+  .drawers {
+    grid-template-columns: 1fr;
+  }
+
+  .drawer {
+    min-height: 180px;
+  }
+}
+
+/* Πολύ στενά κινητά: μικρότερα κενά, για να χωρά το μενού σε μία γραμμή. */
+@media (max-width: 360px) {
+  .top nav {
+    gap: 10px;
+  }
+
+  .top .logo {
+    gap: 6px;
+  }
+}
+
+/* Για όσους έχουν ζητήσει λιγότερη κίνηση στις ρυθμίσεις τους. */
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}

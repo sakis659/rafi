@@ -1,0 +1,171 @@
+/*
+  katigoria.css: η εμφάνιση των σελίδων κατηγορίας.
+
+  Φορτώνει μετά το style.css, που δίνει χρώματα, μενού, συρτάρια (.drawer, .tag),
+  τη λίστα "Έρχονται" (.soon) και το υποσέλιδο.
+
+  Σειρά: το μεγάλο συρτάρι, οι οδηγοί, οι άλλες κατηγορίες, μικρές οθόνες.
+*/
+
+/* ---------- Το μεγάλο συρτάρι ---------- */
+
+/* Είναι το ίδιο συρτάρι που πάτησε ο επισκέπτης στην αρχική, σε όλο το πλάτος.
+   Το σκούρο περίγραμμα είναι το έπιπλο γύρω του. */
+.front {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 34px;
+  min-height: clamp(380px, 34vw, 620px);
+  padding: 76px 20px 48px;
+  position: relative;
+  background: var(--wood);
+  border: 12px solid var(--wood-dark);
+  box-shadow: inset 0 1px 0 #b57a45;
+}
+
+.back {
+  position: absolute;
+  top: 12px;
+  left: max(12px, calc((100% - var(--stage-width)) / 2));
+  padding: 10px 0;
+  font-weight: 650;
+  color: #ffe9c9;
+  text-decoration: none;
+}
+
+.back:hover {
+  text-decoration: underline;
+}
+
+/* Η ετικέτα του συρταριού, πιο μεγάλη από της αρχικής. */
+.front .tag {
+  width: min(100%, 760px);
+  padding: clamp(22px, 3vw, 40px);
+  border-width: 7px;
+}
+
+.front h1 {
+  font-size: clamp(2.5rem, 6vw, 5rem);
+  color: #17221d;
+}
+
+.front p {
+  max-width: 52ch;
+  margin: 14px auto 0;
+  font-size: clamp(1.08rem, 1.3vw, 1.3rem);
+  line-height: 1.45;
+  text-wrap: balance;
+}
+
+/* Το πόμολο, ίδιο με της αρχικής (.drawer::after) αλλά μεγαλύτερο. */
+.front::after {
+  content: '';
+  width: 128px;
+  height: 40px;
+  background: linear-gradient(#e3c47c, #9b7430);
+  border-radius: 9px 9px 64px 64px;
+  box-shadow: 0 8px 12px rgb(30 12 0 / 0.45);
+}
+
+/* ---------- Οι οδηγοί της κατηγορίας ---------- */
+
+.entries {
+  padding-top: clamp(48px, 7vw, 96px);
+}
+
+/* Όλη η γραμμή είναι σύνδεσμος, όχι μόνο ο τίτλος. */
+.entry {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  align-items: center;
+  gap: 28px 56px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.entry + .entry {
+  margin-top: 48px;
+}
+
+.entry img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 10px;
+}
+
+.entry h2 {
+  font-size: clamp(1.7rem, 2.9vw, 2.6rem);
+}
+
+.entry:hover h2 {
+  text-decoration: underline;
+  text-decoration-thickness: 3px;
+  text-underline-offset: 6px;
+}
+
+.entry p {
+  margin: 16px 0;
+  font-size: 1.15rem;
+  text-wrap: pretty;
+}
+
+.entry small {
+  font-size: 1rem;
+}
+
+.empty {
+  max-width: 24ch;
+  margin: 0;
+  font-size: clamp(1.5rem, 2.6vw, 2.2rem);
+  font-weight: 700;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+/* ---------- Οι άλλες κατηγορίες ---------- */
+
+.more {
+  padding-bottom: clamp(64px, 8vw, 110px);
+}
+
+.more .drawers {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+/* Λίγο πιο χαμηλά από της αρχικής, γιατί εδώ είναι δευτερεύοντα. */
+.more .drawer {
+  min-height: 190px;
+  align-content: start;
+}
+
+/* Σε όλα τα συρτάρια οι ετικέτες έχουν ίδιο ύψος, όσες γραμμές κι αν έχουν. */
+.more .tag {
+  display: grid;
+  align-content: center;
+  min-height: 130px;
+}
+
+/* Στη σελίδα 404 φαίνονται και τα τέσσερα συρτάρια, αμέσως μετά το μεγάλο. */
+.front + .more {
+  padding-top: clamp(48px, 7vw, 96px);
+}
+
+.front + .more .drawers {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+/* ---------- Μικρές οθόνες ---------- */
+
+@media (max-width: 800px) {
+  .entry,
+  .more .drawers,
+  .front + .more .drawers {
+    grid-template-columns: 1fr;
+  }
+
+  .more .tag {
+    min-height: 0;
+  }
+}

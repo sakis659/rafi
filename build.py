@@ -1,10 +1,23 @@
 #!/usr/bin/env python3
-"""Φτιάχνει το site από το content.json.
-
-Σελίδες: αρχική, /<slug>/ για κάθε οδηγό, /kategoria/<slug>/ για κάθε κατηγορία, 404.html,
-sitemap.xml, robots.txt, feed.xml. Η πρώτη γλώσσα του `languages` είναι στο /, οι υπόλοιπες στο /<lang>/.
-Τρέξε: python3 build.py   (μόνο τυπική βιβλιοθήκη Python)
 """
+build.py: φτιάχνει όλες τις σελίδες του site από το content.json.
+
+Τρέξε:  python3 build.py      (θέλει μόνο την Python, τίποτα άλλο)
+
+Τι φτιάχνει:
+  - την αρχική, /<slug>/ για κάθε οδηγό, /kategoria/<slug>/ για κάθε κατηγορία,
+    /cookies/ και 404.html
+  - sitemap.xml και robots.txt για τις μηχανές αναζήτησης, feed.xml για το RSS
+  - _headers, με τις ρυθμίσεις προστασίας που στέλνει το Cloudflare σε κάθε επισκέπτη
+
+Τα κείμενα ΔΕΝ είναι εδώ. Είναι στο content.json.
+Τα χρώματα και η κίνηση είναι στον φάκελο emfanisi/ (δες το README.md).
+
+Με ποια σειρά διαβάζεται: 1. ρυθμίσεις, 2. μικρά εργαλεία, 3. κομμάτια που έχουν όλες
+οι σελίδες, 4. οι σελίδες, 5. τα αρχεία για μηχανές, 6. έλεγχοι, 7. η εκτέλεση.
+"""
+import base64
+import hashlib
 import html
 import json
 import math
@@ -14,29 +27,60 @@ import sys
 from datetime import datetime, timezone
 from email.utils import format_datetime
 
-ROOT = os.path.dirname(os.path.abspath(__file__))
-C = json.load(open(os.path.join(ROOT, "content.json"), encoding="utf-8"))
-NAME = C["name"]            # το όνομα του site: αλλάζει μόνο εδώ, στο content.json
+# ---------------------------------------------------------------- 1. Ρυθμίσεις
+
+ROOT = os.path.dirname(os.path.abspath(__file__))  # ο φάκελος όπου βρίσκεται αυτό το αρχείο
+with open(os.path.join(ROOT, "content.json"), encoding="utf-8") as fh:
+    C = json.load(fh)
+NAME = C["name"]            # το όνομα του site: αλλάζει μόνο στο content.json
 SITE = C["site"].rstrip("/")
 LANGS = C["languages"]
-PUBLIC = C.get("public", False)               # false: noindex παντού, robots.txt κλειστό, ταινία «δοκιμαστική έκδοση»
-AFFILIATE = C.get("affiliate_enabled", False)  # false: οι θέσεις affiliate δεν εμφανίζονται καθόλου
+PUBLIC = C.get("public", False)               # False: noindex παντού, κλειστό robots.txt, ταινία «δοκιμαστική έκδοση»
+AFFILIATE = C.get("affiliate_enabled", False)  # False: οι θέσεις affiliate δεν εμφανίζονται καθόλου
 CATS = {c["slug"]: c for c in C["categories"]}
 GUIDES = C["guides"]
-SHELF_CAT = {"sun": "ilios", "b3": "systatika", "baby": "moro"}  # προϊόν του ραφιού → κατηγορία (αν λείπει οδηγός)
 
-e = lambda s: html.escape(str(s), quote=True)
-prefix = lambda l: "/" if l == LANGS[0] else f"/{l}/"
-home_url = prefix
-guide_url = lambda l, slug: f"{prefix(l)}{slug}/"
-cat_url = lambda l, slug: f"{prefix(l)}kategoria/{slug}/"
-T = lambda l: C["ui"][l]
-fmt = lambda s, **kw: s.replace("{name}", NAME).format(**kw) if kw else s.replace("{name}", NAME)
+# Τα τρία προϊόντα του 3D ραφιού στην αρχική, με τη σειρά τους από πάνω προς τα κάτω.
+# Ο οδηγός που έχει "shelf": "sun" ανοίγει από το αντηλιακό. Αν κανένας οδηγός δεν έχει
+# ένα προϊόν, το προϊόν ανοίγει την κατηγορία που γράφει εδώ.
+SHELF_CAT = {"sun": "ilios", "b3": "systatika", "baby": "moro"}
+
+# Φάκελοι που υπάρχουν ήδη. Κανένας οδηγός δεν μπορεί να έχει τέτοιο slug.
+RESERVED = {"assets", "rafia", "emfanisi", "tools", "kategoria", "cookies"} | set(LANGS)
+
+# ---------------------------------------------------------------- 2. Μικρά εργαλεία
+
+
+def e(s):
+    """Κάνει ένα κείμενο ασφαλές για HTML: π.χ. το < γίνεται &lt; και δεν περνά για εντολή."""
+    return html.escape(str(s), quote=True)
 
 
 def inline(s):
-    """Κείμενο → HTML. Επιτρέπει μόνο **έντονα**."""
+    """Κείμενο → HTML. Η μόνη μορφοποίηση που επιτρέπεται είναι τα **έντονα**."""
     return re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", e(s))
+
+
+# Διευθύνσεις. Η πρώτη γλώσσα είναι στο /, οι επόμενες στο /en/, /it/ κλπ.
+def home_url(l):
+    return "/" if l == LANGS[0] else f"/{l}/"
+
+
+def guide_url(l, slug):
+    return f"{home_url(l)}{slug}/"
+
+
+def cat_url(l, slug):
+    return f"{home_url(l)}kategoria/{slug}/"
+
+
+def cookies_url(l):
+    return f"{home_url(l)}cookies/"
+
+
+def T(l):
+    """Τα σταθερά κείμενα του site (μενού, υποσέλιδο κλπ.) στη γλώσσα l."""
+    return C["ui"][l]
 
 
 def live(l):
@@ -45,132 +89,63 @@ def live(l):
     return sorted(gs, key=lambda g: g["published"], reverse=True)
 
 
-def words(t):
+def minutes(t):
+    """Πόσα λεπτά θέλει ένας οδηγός για να διαβαστεί: περίπου 180 λέξεις το λεπτό."""
     parts = [t["lead"], t.get("from_counter", "")]
     for s in t["sections"]:
         parts.append(s["h"])
         for b in s["blocks"]:
             parts += [b.get("p", "")] + b.get("ul", []) + [c for r in b.get("table", {}).get("rows", []) for c in r]
-    return len(" ".join(parts).split())
-
-
-def minutes(t):
-    return max(2, math.ceil(words(t) / 180) + 1)
+    return max(2, math.ceil(len(" ".join(parts).split()) / 180) + 1)
 
 
 def date_el(d):
+    """2026-12-09 → 9/12/2026"""
     y, m, dd = d.split("-")
     return f"{int(dd)}/{int(m)}/{y}"
 
 
-LOGO = ('<svg width="26" height="30" viewBox="0 0 26 30" aria-hidden="true"><rect x="8" y="1" width="10" height="5" rx="1.5" fill="currentColor"/>'
-        '<rect x="3" y="6" width="20" height="23" rx="5" fill="var(--amb)"/><rect x="6" y="13" width="14" height="9" rx="1.5" fill="#fff"/></svg>')
+def picture(g):
+    """Η εικόνα του ραφιού για έναν οδηγό, χωρίς κατάληξη.
+
+    Αν υπάρχει εικόνα με το slug του οδηγού, παίρνει αυτήν. Αλλιώς παίρνει την ουδέτερη
+    εικόνα της κατηγορίας του. Έτσι ένας νέος οδηγός έχει πάντα εικόνα, χωρίς να κάνει κανείς κάτι.
+    """
+    own = os.path.exists(os.path.join(ROOT, "rafia", g["slug"] + ".webp"))
+    return "/rafia/" + (g["slug"] if own else g["category"])
+
+
+# ---------------------------------------------------------------- 3. Κομμάτια που έχουν όλες οι σελίδες
+
+# Το μπουκαλάκι του λογοτύπου: καπάκι, σώμα, ετικέτα. Το καπάκι παίρνει το χρώμα του κειμένου (currentColor).
+LOGO = ('<svg viewBox="0 0 26 30" aria-hidden="true"><rect x="8" y="1" width="10" height="5" rx="1.5" fill="currentColor"/>'
+        '<rect x="3" y="6" width="20" height="23" rx="5" fill="#e08a35"/><rect x="6" y="13" width="14" height="9" rx="1.5" fill="#fff"/></svg>')
 FAVICON = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 26 30"><rect x="8" y="1" width="10" height="5" rx="1.5" fill="#1c1814"/>'
            '<rect x="3" y="6" width="20" height="23" rx="5" fill="#b4600f"/><rect x="6" y="13" width="14" height="9" rx="1.5" fill="#fff"/></svg>\n')
+THEME_ICON = ('<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5" fill="none" stroke="currentColor" stroke-width="2"/>'
+              '<path d="M10 2.5a7.5 7.5 0 0 1 0 15z" fill="currentColor"/></svg>')
 
-CSS = """
-:root{--bg:#fff;--ink:#1c1814;--mute:#5d544b;--amb:#b4600f;--amb2:#fbeedd;--line:#e7ddd1;--ok:#1f7a5c;--card:#fffaf4;color-scheme:light}
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#15110d;--ink:#f3ece4;--mute:#b9ad9f;--amb:#e08a35;--amb2:#2a1d10;--line:#3a2e22;--ok:#5cc49d;--card:#1d1712;color-scheme:dark}}
-:root[data-theme=dark]{--bg:#15110d;--ink:#f3ece4;--mute:#b9ad9f;--amb:#e08a35;--amb2:#2a1d10;--line:#3a2e22;--ok:#5cc49d;--card:#1d1712;color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
-html{scroll-padding-top:80px;-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Commissioner,"Segoe UI",Arial,sans-serif;overflow-x:clip}
-h1,h2,h3{line-height:1.08;letter-spacing:-.02em;text-wrap:balance;margin:0}
-a{color:var(--amb)}
-.band{padding:clamp(28px,4vw,60px) max(5vw,16px)}
-.wrap{max-width:1240px;margin:0 auto}
-.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:999px;background:var(--amb);color:#fff;text-decoration:none;font-weight:700}
-a:focus-visible,button:focus-visible{outline:3px solid var(--ok);outline-offset:2px}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-.demo{background:var(--amb2);color:var(--ink);font-size:14px;padding:8px max(5vw,16px);text-align:center}
-.demo.draft{background:#b4600f;color:#fff;font-weight:700}
-header{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
-.nav{display:flex;flex-wrap:wrap;align-items:center;gap:4px 20px;padding:10px max(5vw,16px);max-width:1340px;margin:0 auto}
-.logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:22px;color:var(--ink);text-decoration:none;margin-right:auto}
-.nav a.l{color:var(--ink);text-decoration:none;font-weight:500;padding:8px 0}
-.nav a.l:hover{color:var(--amb)}
-.tg{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:none;color:var(--ink);display:grid;place-items:center;cursor:pointer;padding:0}
-.tg svg{width:20px;height:20px}
-@media(max-width:520px){.nav{gap:2px 14px}.nav a.l{font-size:15px}.logo{flex-basis:calc(100% - 52px)}}
-h2{font-size:clamp(28px,3.4vw,38px);font-weight:800}
-.hero{padding-bottom:0}
-.hero h1{font-size:clamp(32px,5.2vw,54px);font-weight:800;max-width:17ch}
-.hero p{color:var(--mute);font-size:clamp(17px,1.6vw,19px);max-width:60ch;margin:14px 0 0}
-.shelf{margin-top:clamp(18px,3vw,34px);border-radius:22px;overflow:hidden;background:linear-gradient(180deg,var(--amb2),color-mix(in srgb,var(--amb2) 60%,var(--bg)))}
-.shelf svg{display:block;width:100%;height:auto}
-.shelf text{font-family:Commissioner,Arial,sans-serif}
-.shelf a:hover .pr,.shelf a:focus .pr{transform:translateY(-6px)}
-.pr{transition:transform .25s ease}
-.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;margin-top:22px}
-.card{display:flex;flex-direction:column;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px;text-decoration:none;color:var(--ink)}
-.card:hover{border-color:var(--amb)}
-.card .k{font-size:14px;color:var(--amb);font-weight:700}
-.card h3{font-size:22px}
-.card p{margin:0;color:var(--mute)}
-.card .m{margin-top:auto;font-size:14px;color:var(--mute)}
-@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
-.soon{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px;padding:0;list-style:none}
-.soon li{border:1px dashed var(--line);border-radius:999px;padding:8px 14px;font-size:15px;color:var(--mute)}
-.cats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:22px}
-.cat{display:block;background:var(--amb2);border-radius:16px;padding:18px;color:var(--ink);text-decoration:none;border:1px solid transparent}
-.cat:hover{border-color:var(--amb)}
-.cat b{display:block;font-size:19px}
-.cat span{color:var(--mute);font-size:15px}
-@media(max-width:800px){.cats{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.how{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:clamp(20px,4vw,56px);align-items:start;background:var(--card);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
-.how ul{margin:0;padding:0;list-style:none;display:grid;gap:14px}
-.how li{padding-left:30px;position:relative}
-.how li::before{content:"";position:absolute;left:0;top:5px;width:18px;height:18px;border-radius:50%;background:var(--ok)}
-@media(max-width:800px){.how{grid-template-columns:minmax(0,1fr)}}
-.art{max-width:760px;margin:0 auto}
-.art .k{color:var(--amb);font-weight:700;font-size:15px}
-.art .k a{text-decoration:none}
-.art h1{font-size:clamp(30px,4.6vw,48px);font-weight:800;margin:8px 0 12px}
-.art .lead{font-size:19px;color:var(--mute);margin:0 0 8px}
-.art .by{font-size:14px;color:var(--mute);margin-bottom:24px}
-.art h2{font-size:26px;margin:34px 0 10px}
-.art ul{padding-left:22px}
-.art li{margin-bottom:6px}
-.box{border-radius:16px;padding:18px 20px;margin:22px 0}
-.box>b:first-child{display:block;margin-bottom:4px}
-.box p{margin:0 0 8px}.box p:last-child{margin:0}
-.box ul{margin:6px 0 0}
-.box.ok{background:color-mix(in srgb,var(--ok) 12%,var(--bg));border-left:5px solid var(--ok)}
-.box.me{border:2px dashed var(--amb);background:var(--amb2)}
-.box.aff{border:2px dashed var(--line);background:var(--card)}
-.box.aff small{display:block;color:var(--mute);margin-bottom:6px}
-.tbl{overflow-x:auto}
-table{border-collapse:collapse;width:100%;margin:10px 0}
-th,td{border-bottom:1px solid var(--line);padding:10px 8px;text-align:left;vertical-align:top}
-td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
-.src{font-size:15px;color:var(--mute);border-top:1px solid var(--line);margin-top:34px;padding-top:14px}
-.src ol{padding-left:22px;margin:6px 0 0}
-.src li{margin-bottom:4px;overflow-wrap:anywhere}
-.back{display:inline-block;margin-bottom:18px;font-weight:700;text-decoration:none}
-footer{background:#1c1814;color:#e9dfd3;font-size:15px}
-footer .wrap{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:24px}
-footer a{color:#f3b36b}
-footer p{margin:6px 0 0}
-footer ul{list-style:none;padding:0;margin:6px 0 0;display:flex;flex-wrap:wrap;gap:6px 16px}
-@media(max-width:800px){footer .wrap{grid-template-columns:minmax(0,1fr)}}
-"""
+# Τρέχει πριν φανεί η σελίδα, ώστε να μην «αναβοσβήνει» το θέμα. Είναι το μόνο script μέσα στο HTML.
+THEME_HEAD = "try{var t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t}catch(e){}"
 
-THEME_ICON = ('<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/>'
-              '<path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor"/></svg>')
-# Τρέχει πριν φανεί η σελίδα, ώστε να μη «αναβοσβήνει» το θέμα
-THEME_HEAD = "<script>try{var t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>"
-THEME_JS = ("<script>document.querySelector('.tg').addEventListener('click',function(){var r=document.documentElement,"
-            "d=r.dataset.theme||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'),n=d==='dark'?'light':'dark';"
-            "r.dataset.theme=n;try{localStorage.setItem('theme',n)}catch(e){}})</script>")
+ALT_PATHS = {}  # διεύθυνση → [(γλώσσα, διεύθυνση)], για να ξέρει η Google τις μεταφράσεις. Γεμίζει στο τέλος.
 
 
-def head(l, title, desc, path, ld, noindex=False, og_type="website"):
+def head(l, title, desc, path, ld=(), noindex=False, og_type="website", css="", script="theme"):
+    """Η αρχή κάθε σελίδας: τίτλος, περιγραφή, στοιχεία για Google και κοινωνικά δίκτυα, CSS και JavaScript.
+
+    css:    ποιο επιπλέον αρχείο εμφάνισης θέλει η σελίδα (odigos ή katigoria)
+    script: main = η αρχική με το 3D, theme = μόνο το κουμπί για το θέμα
+    """
     url = SITE + path
-    robots = '<meta name="robots" content="noindex">' if (noindex or not PUBLIC) else ""
-    alts = ""
-    if len(LANGS) > 1 and path:
-        alts = "".join(f'<link rel="alternate" hreflang="{x}" href="{SITE}{p}">' for x, p in path_alts(path))
-    lds = "".join(f'<script type="application/ld+json">{json.dumps({"@context": "https://schema.org", **x}, ensure_ascii=False)}</script>' for x in ld)
+    robots = '<meta name="robots" content="noindex">\n' if (noindex or not PUBLIC) else ""
+    alts = "".join(f'<link rel="alternate" hreflang="{x}" href="{SITE}{p}">\n' for x, p in ALT_PATHS.get(path, [])) if len(LANGS) > 1 else ""
+    # JSON-LD: τα ίδια στοιχεία σε μορφή που διαβάζει η Google. Το < γράφεται αλλιώς, για να μην
+    # μπορεί ένα κείμενο να κλείσει το script και να βάλει δικό του κώδικα στη σελίδα.
+    lds = "".join('<script type="application/ld+json">'
+                  + json.dumps({"@context": "https://schema.org", **x}, ensure_ascii=False).replace("<", "\\u003c")
+                  + "</script>\n" for x in ld)
+    more_css = f'<link rel="stylesheet" href="/assets/{css}.css">\n' if css else ""
     return f"""<!DOCTYPE html>
 <html lang="{l}">
 <head>
@@ -178,145 +153,195 @@ def head(l, title, desc, path, ld, noindex=False, og_type="website"):
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{e(title)}</title>
 <meta name="description" content="{e(desc)}">
-{robots}<link rel="canonical" href="{url}">{alts}
-<meta property="og:type" content="{og_type}"><meta property="og:site_name" content="{e(NAME)}"><meta property="og:locale" content="{T(l)['locale']}">
-<meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(desc)}"><meta property="og:url" content="{url}">
-<meta property="og:image" content="{SITE}/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
-<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="{e(title)}"><meta name="twitter:description" content="{e(desc)}"><meta name="twitter:image" content="{SITE}/og.png">
-<meta name="theme-color" content="#b4600f">
+{robots}<link rel="canonical" href="{url}">
+{alts}<meta property="og:type" content="{og_type}">
+<meta property="og:site_name" content="{e(NAME)}">
+<meta property="og:locale" content="{T(l)['locale']}">
+<meta property="og:title" content="{e(title)}">
+<meta property="og:description" content="{e(desc)}">
+<meta property="og:url" content="{url}">
+<meta property="og:image" content="{SITE}/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{e(title)}">
+<meta name="twitter:description" content="{e(desc)}">
+<meta name="twitter:image" content="{SITE}/og.png">
+<meta name="theme-color" content="#092820">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="alternate" type="application/rss+xml" title="{e(NAME)}" href="{SITE}/feed.xml">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@400;500;700;800&display=swap" rel="stylesheet">
-{THEME_HEAD}
-<style>{CSS}</style>
-{lds}
-</head>
+<script>{THEME_HEAD}</script>
+<link rel="preload" href="/assets/commissioner-greek-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/style.css">
+{more_css}<script type="module" src="/assets/{script}.js"></script>
+{lds}</head>
 <body>
 """
 
 
-ALT_PATHS = {}  # path → [(lang, path)] για τα hreflang, γεμίζει στο main()
-
-
-def path_alts(path):
-    return ALT_PATHS.get(path, [])
-
-
-def bar(l, banner=""):
-    t = T(l)
-    p = prefix(l)
-    demo = "" if PUBLIC else f'<div class="demo">{e(t["preview_banner"])}</div>'
-    return f"""{banner}{demo}<header><nav class="nav" aria-label="{e(t['menu'])}">
+def top(l, banner=""):
+    """Το μενού. Από πάνω του μπαίνει ταινία στα πρόχειρα και στη δοκιμαστική έκδοση."""
+    t, p = T(l), home_url(l)
+    banners = [x for x in (banner, "" if PUBLIC else t["preview_banner"]) if x]
+    return "".join(f'<p class="banner">{e(x)}</p>\n' for x in banners) + f"""<header class="top">
+<nav aria-label="{e(t['menu'])}">
 <a class="logo" href="{p}">{LOGO}{e(NAME)}</a>
-<a class="l" href="{p}#odigoi">{e(t['nav_guides'])}</a><a class="l" href="{p}#kategories">{e(t['nav_categories'])}</a><a class="l" href="{p}#pos">{e(t['nav_how'])}</a>
-<button class="tg" type="button" aria-label="{e(t['theme'])}" title="{e(t['theme'])}">{THEME_ICON}</button>
-</nav></header>
+<a href="{p}#odigoi">{e(t['nav_guides'])}</a>
+<a href="{p}#kategories">{e(t['nav_categories'])}</a>
+<a href="{p}#pos">{e(t['nav_how'])}</a>
+<button class="theme" type="button" aria-label="{e(t['theme'])}">{THEME_ICON}</button>
+</nav>
+</header>
 """
 
 
 def footer(l):
+    """Το υποσέλιδο."""
     t = T(l)
     aff = f" {e(t['affiliate_footer'])}" if AFFILIATE else ""
-    cats = "".join(f'<li><a href="{cat_url(l, s)}">{e(c["i18n"][l]["name"])}</a></li>' for s, c in CATS.items())
-    langs = ""
+    links = [(cat_url(l, s), c["i18n"][l]["name"]) for s, c in CATS.items()]
+    links += [("/feed.xml", t["feed"]), (cookies_url(l), t["cookies"]["title"])]
     if len(LANGS) > 1:
-        langs = "<ul>" + "".join(f'<li><a href="{prefix(x)}" lang="{x}">{x.upper()}</a></li>' for x in LANGS) + "</ul>"
-    return f"""<footer class="band"><div class="wrap">
-<div><b style="font-size:20px;color:#fff">{e(NAME)}</b><p>{e(t['footer_about'])} {e(t['disclaimer'])}{aff}</p><p>{e(t['updated_label'])}: {date_el(C['updated'])}</p></div>
-<div><b style="color:#fff">{e(t['categories_h'])}</b><ul>{cats}</ul><ul><li><a href="/feed.xml">{e(t['feed'])}</a></li></ul>{langs}</div>
-</div></footer>
-{THEME_JS}
+        links += [(home_url(x), x.upper()) for x in LANGS]
+    items = "".join(f'<li><a href="{u}">{e(n)}</a></li>\n' for u, n in links)
+    return f"""<footer>
+<div class="band">
+<div>
+<b>{e(NAME)}</b>
+<p>{e(t['footer_about'])} {e(t['disclaimer'])}{aff}</p>
+<p>{e(t['updated_label'])}: {date_el(C['updated'])}</p>
+</div>
+<ul>
+{items}</ul>
+</div>
+</footer>
 </body>
 </html>
 """
 
 
-def card(l, g):
-    t, c = g["i18n"][l], CATS[g["category"]]["i18n"][l]
-    return (f'<a class="card" href="{guide_url(l, g["slug"])}"><span class="k">{e(c["name"])}</span><h3>{e(t["h1"])}</h3>'
-            f'<p>{e(t["card"])}</p><span class="m">{e(T(l)["minutes"].format(n=minutes(t)))} · {e(T(l)["with_sources"])}</span></a>')
+def info(l, g, with_cat=True):
+    """Η μικρή γραμμή κάτω από έναν οδηγό, π.χ. «Ήλιος · 3 λεπτά · με πηγές»."""
+    cat = CATS[g["category"]]["i18n"][l]["name"] + " · " if with_cat else ""
+    return e(f'{cat}{T(l)["minutes"].format(n=minutes(g["i18n"][l]))} · {T(l)["with_sources"]}')
 
 
-def shelf(l):
+def drawers(l, skip=None):
+    """Τα συρτάρια των κατηγοριών. Στη σελίδα μιας κατηγορίας λείπει η ίδια (skip)."""
+    out = ""
+    for s, c in CATS.items():
+        if s != skip:
+            x = c["i18n"][l]
+            out += f'<a class="drawer" href="{cat_url(l, s)}"><span class="tag"><b>{e(x["name"])}</b>{e(x["blurb"])}</span></a>\n'
+    return f'<div class="drawers">\n{out}</div>'
+
+
+def soon(l, cat=None):
+    """Η λίστα «Έρχονται»: θέματα του planned που δεν έχουν δημοσιευτεί. Με cat, μόνο μιας κατηγορίας."""
+    done = {g["slug"] for g in live(l)}
+    items = [p["i18n"][l] for p in C["planned"]
+             if p["slug"] not in done and l in p["i18n"] and cat in (None, p["category"])]
+    if not items:
+        return ""
+    return (f'<section class="band soon">\n<h2>{e(T(l)["soon_h"])}</h2>\n<ul>\n'
+            + "".join(f"<li>{e(x)}</li>\n" for x in items) + "</ul>\n</section>\n")
+
+
+def tiles(l, guides, heading, anchor):
+    """Οδηγοί σε δύο στήλες, με εικόνα και τίτλο."""
+    if not guides:
+        return ""
+    out = "".join(f'<a href="{guide_url(l, g["slug"])}"><img src="{picture(g)}-kentro.webp" alt="" width="1456" height="740" loading="lazy">'
+                  f'{e(g["i18n"][l]["h1"])}</a>\n' for g in guides)
+    return f'<section class="band others" aria-labelledby="{anchor}">\n<h2 id="{anchor}">{e(heading)}</h2>\n<div>\n{out}</div>\n</section>\n'
+
+
+# ---------------------------------------------------------------- 4. Οι σελίδες
+
+
+def shelf_step(l, product, anchor):
+    """Ένα βήμα του 3D ραφιού στην αρχική. Επιστρέφει το HTML και τον οδηγό που έδειξε (ή None)."""
     t = T(l)
-    lab = t["shelf_labels"]
-    href = {}
-    for k, cat in SHELF_CAT.items():
-        g = next((g for g in live(l) if g.get("shelf") == k), None)
-        href[k] = guide_url(l, g["slug"]) if g else cat_url(l, cat)
-    aria = {k: (next((g["i18n"][l]["h1"] for g in live(l) if g.get("shelf") == k), CATS[SHELF_CAT[k]]["i18n"][l]["name"])) for k in SHELF_CAT}
-    cn = {k: CATS[c]["i18n"][l]["name"] for k, c in SHELF_CAT.items()}
-    return f"""<div class="shelf">
-<svg viewBox="0 0 1200 380" role="img" aria-labelledby="shT"><title id="shT">{e(t['shelf_title'])}</title>
-<defs><linearGradient id="gl" x1="0" x2="1"><stop offset="0" stop-color="#8a4508"/><stop offset=".45" stop-color="#c46d16"/><stop offset="1" stop-color="#7a3c07"/></linearGradient>
-<linearGradient id="tb" x1="0" x2="1"><stop offset="0" stop-color="#e9e2d8"/><stop offset=".5" stop-color="#ffffff"/><stop offset="1" stop-color="#d9cfc2"/></linearGradient>
-<linearGradient id="tn" x1="0" x2="1"><stop offset="0" stop-color="#b9c4cc"/><stop offset=".5" stop-color="#eef2f5"/><stop offset="1" stop-color="#a7b3bc"/></linearGradient></defs>
-<rect x="0" y="318" width="1200" height="62" fill="#6b4a2c"/><rect x="0" y="318" width="1200" height="10" fill="#8b6542"/><rect x="0" y="328" width="1200" height="8" fill="#000" opacity=".12"/>
-<ellipse cx="300" cy="320" rx="120" ry="10" fill="#000" opacity=".14"/><ellipse cx="610" cy="320" rx="70" ry="9" fill="#000" opacity=".14"/><ellipse cx="900" cy="320" rx="130" ry="11" fill="#000" opacity=".14"/>
-<a href="{href['sun']}" aria-label="{e(aria['sun'])}"><g class="pr">
-<path d="M215 318 L215 120 Q215 104 231 100 L369 100 Q385 104 385 120 L385 318 Z" fill="url(#tb)"/><rect x="200" y="300" width="200" height="22" rx="4" fill="#f08a2a"/><path d="M222 86 L378 86 L385 100 L215 100 Z" fill="#d9cfc2"/>
-<circle cx="300" cy="165" r="30" fill="#f6b335"/><g stroke="#f6b335" stroke-width="6" stroke-linecap="round"><line x1="300" y1="118" x2="300" y2="126"/><line x1="300" y1="204" x2="300" y2="212"/><line x1="253" y1="165" x2="261" y2="165"/><line x1="339" y1="165" x2="347" y2="165"/></g>
-<text x="300" y="242" text-anchor="middle" font-size="34" font-weight="800" fill="#1c1814">SPF 50</text><text x="300" y="270" text-anchor="middle" font-size="17" fill="#5d544b">{e(lab['sun'])}</text>
-<circle cx="350" cy="285" r="13" fill="none" stroke="#1c1814" stroke-width="2"/><text x="350" y="290" text-anchor="middle" font-size="10" font-weight="700" fill="#1c1814">UVA</text></g></a>
-<a href="{href['b3']}" aria-label="{e(aria['b3'])}"><g class="pr">
-<rect x="593" y="96" width="34" height="56" rx="8" fill="#1c1814"/><rect x="600" y="150" width="20" height="16" fill="#2c2620"/>
-<path d="M560 318 L560 200 Q560 166 594 166 L626 166 Q660 166 660 200 L660 318 Z" fill="url(#gl)"/><rect x="568" y="214" width="84" height="74" rx="4" fill="#fff"/>
-<text x="610" y="250" text-anchor="middle" font-size="30" font-weight="800" fill="#1c1814">B3</text><text x="610" y="274" text-anchor="middle" font-size="13" fill="#5d544b">{e(lab['b3'])}</text>
-<rect x="566" y="176" width="8" height="120" rx="4" fill="#fff" opacity=".25"/></g></a>
-<a href="{href['baby']}" aria-label="{e(aria['baby'])}"><g class="pr">
-<rect x="780" y="208" width="240" height="110" rx="16" fill="url(#tn)"/><rect x="770" y="186" width="260" height="34" rx="12" fill="#7fb7d8"/><rect x="770" y="186" width="260" height="10" rx="5" fill="#fff" opacity=".35"/>
-<rect x="812" y="234" width="176" height="64" rx="6" fill="#fff"/><text x="900" y="262" text-anchor="middle" font-size="21" font-weight="800" fill="#1c1814">{e(lab['baby'])}</text><text x="900" y="285" text-anchor="middle" font-size="14" fill="#5d544b">{e(lab['baby2'])}</text>
-<circle cx="1000" cy="176" r="18" fill="#f6c9d6"/><circle cx="993" cy="172" r="2.4" fill="#1c1814"/><circle cx="1007" cy="172" r="2.4" fill="#1c1814"/><path d="M993 181 Q1000 187 1007 181" stroke="#1c1814" stroke-width="2" fill="none"/></g></a>
-<text x="300" y="360" text-anchor="middle" font-size="18" font-weight="700" fill="#fff">{e(cn['sun'])}</text><text x="610" y="360" text-anchor="middle" font-size="18" font-weight="700" fill="#fff">{e(cn['b3'])}</text><text x="900" y="360" text-anchor="middle" font-size="18" font-weight="700" fill="#fff">{e(cn['baby'])}</text>
-</svg></div>"""
+    g = next((g for g in live(l) if g.get("shelf") == product), None)
+    if g:
+        x = g["i18n"][l]
+        title, text, url, button, small = x["h1"], x["card"], guide_url(l, g["slug"]), t["read_btn"], f"<small>{info(l, g)}</small>\n"
+    else:
+        cat = CATS[SHELF_CAT[product]]["i18n"][l]
+        title, text, url, button, small = cat["name"], cat["description"], cat_url(l, SHELF_CAT[product]), t["hero_btn"], ""
+    return f"""<section class="step"{anchor} data-product="{product}">
+<div class="panel">
+<h2>{e(title)}</h2>
+<p>{e(text)}</p>
+<a class="button" href="{url}">{e(button)}</a>
+{small}</div>
+</section>
+""", g
 
 
 def home(l):
+    """Η αρχική: το 3D ράφι, οι υπόλοιποι οδηγοί, τα συρτάρια, τι έρχεται και πώς γράφονται."""
     t = T(l)
-    gs = live(l)
-    done = {g["slug"] for g in gs}
-    soon = [p["i18n"][l] for p in C["planned"] if p["slug"] not in done and l in p["i18n"]]
-    soon_html = (f'<p style="margin:30px 0 0;font-weight:700">{e(t["soon_h"])}</p><ul class="soon">'
-                 + "".join(f"<li>{e(s)}</li>" for s in soon) + "</ul>") if soon else ""
-    cats = "".join(f'<a class="cat" href="{cat_url(l, s)}"><b>{e(c["i18n"][l]["name"])}</b><span>{e(c["i18n"][l]["blurb"])}</span></a>' for s, c in CATS.items())
-    how = "".join(f"<li><b>{e(a)}</b> {e(b)}</li>" for a, b in t["how"])
-    title, desc = fmt(t["home_title"]), t["home_description"]
+    steps, shown = "", []
+    for i, product in enumerate(SHELF_CAT):
+        step, g = shelf_step(l, product, ' id="odigoi"' if i == 0 else "")
+        steps += step
+        shown.append(g)
+    # Το ράφι έχει θέση για τρεις οδηγούς. Οι υπόλοιποι μπαίνουν από κάτω, οι νεότεροι πρώτοι.
+    rest = [g for g in live(l) if g not in shown]
+    how = "".join(f"<dt>{e(a.rstrip('.'))}</dt>\n<dd>{e(b)}</dd>\n" for a, b in t["how"])
+    title, desc = t["home_title"].replace("{name}", NAME), t["home_description"]
     ld = [{"@type": "WebSite", "name": NAME, "url": SITE + home_url(l), "inLanguage": l, "description": desc}]
-    return head(l, title, desc, home_url(l), ld) + bar(l) + f"""<main>
-<section class="band hero"><div class="wrap">
+    return head(l, title, desc, home_url(l), ld, script="main") + top(l) + f"""<main>
+<!-- Η σκηνή: ο καμβάς μένει ακίνητος και τα βήματα (.step) περνούν από μπροστά του. -->
+<div class="stage" id="arxi">
+<div class="backdrop" aria-hidden="true"><canvas></canvas></div>
+<section class="step first">
+<div class="panel">
 <h1>{e(t['hero_h1'])}</h1>
 <p>{e(t['hero_p'])}</p>
-{shelf(l)}
-</div></section>
-<section class="band" id="odigoi"><div class="wrap">
-<h2>{e(t['guides_h'])}</h2>
-<div class="grid">{''.join(card(l, g) for g in gs)}</div>
-{soon_html}
-</div></section>
-<section class="band" id="kategories" style="padding-top:0"><div class="wrap">
+<a class="button" href="#odigoi">{e(t['hero_btn'])}</a>
+</div>
+</section>
+{steps}</div>
+{tiles(l, rest, t['more_guides_h'], 'perissoteroi')}<section class="band" id="kategories">
 <h2>{e(t['categories_h'])}</h2>
-<div class="cats">{cats}</div>
-</div></section>
-<section class="band how" id="pos"><div><h2>{e(t['how_h'])}</h2><p style="color:var(--mute)">{e(t['how_p'])}</p></div>
-<ul>{how}</ul></section>
+{drawers(l)}
+</section>
+{soon(l)}<section class="how" id="pos">
+<div class="band">
+<div>
+<h2>{e(t['how_h'])}</h2>
+<p>{e(t['how_p'])}</p>
+</div>
+<dl>
+{how}</dl>
+</div>
+</section>
 </main>
 """ + footer(l)
 
 
 def blocks(bs):
+    """Τα κομμάτια μιας ενότητας (παράγραφοι, λίστες, πίνακες) σε HTML."""
     out = []
     for b in bs:
         if "p" in b:
             out.append(f"<p>{inline(b['p'])}</p>")
         if "ul" in b:
-            out.append("<ul>" + "".join(f"<li>{inline(x)}</li>" for x in b["ul"]) + "</ul>")
+            out.append("<ul>\n" + "".join(f"<li>{inline(x)}</li>\n" for x in b["ul"]) + "</ul>")
         if "table" in b:
+            # num: ποιες στήλες έχουν αριθμούς (0 = η πρώτη). Αυτές γράφονται με μεγάλα ψηφία.
             tb, num = b["table"], set(b["table"].get("num", []))
             th = "".join(f"<th>{inline(x)}</th>" for x in tb["head"])
-            rows = "".join("<tr>" + "".join(f'<td{" class=n" if i in num else ""}>{inline(x)}</td>' for i, x in enumerate(r)) + "</tr>" for r in tb["rows"])
-            out.append(f'<div class="tbl"><table><thead><tr>{th}</tr></thead><tbody>{rows}</tbody></table></div>')
-    return "".join(out)
+            rows = "".join("<tr>" + "".join(f'<td{" class=n" if i in num else ""}>{inline(x)}</td>' for i, x in enumerate(r)) + "</tr>\n" for r in tb["rows"])
+            out.append(f'<div class="tbl"><table>\n<thead><tr>{th}</tr></thead>\n<tbody>\n{rows}</tbody>\n</table></div>')
+    return "\n".join(out)
+
+
+def part(title, body, kind=""):
+    """Μια ενότητα οδηγού: τίτλος αριστερά, περιεχόμενο δεξιά. Το kind της δίνει ξεχωριστή εμφάνιση."""
+    return f'<section class="part{" " + kind if kind else ""}">\n<h2>{e(title)}</h2>\n<div>\n{body}\n</div>\n</section>\n'
 
 
 def affiliate(l, slot):
@@ -325,86 +350,141 @@ def affiliate(l, slot):
         return ""
     t = T(l)
     items = "".join(f'<li><a href="{e(i["url"])}" rel="sponsored nofollow noopener" target="_blank">{e(i["name"])}</a>'
-                    + (f' ({e(i["shop"])})' if i.get("shop") else "") + "</li>" for i in slot["items"])
-    return f'<div class="box aff"><b>{e(t["affiliate_h"])}</b><small>{e(t["affiliate_note"])}</small><ul>{items}</ul></div>'
+                    + (f' ({e(i["shop"])})' if i.get("shop") else "") + "</li>\n" for i in slot["items"])
+    return part(t["affiliate_h"], f'<p>{e(t["affiliate_note"])}</p>\n<ul>\n{items}</ul>', "affiliate")
 
 
 def guide_page(l, g):
+    """Η σελίδα ενός οδηγού."""
     t, ui = g["i18n"][l], T(l)
     cat = CATS[g["category"]]["i18n"][l]
     path = guide_url(l, g["slug"])
+    draft = g.get("draft", False)
+
+    # Σε ποια ενότητα ακολουθεί θέση affiliate.
     slots = {}
     for s in t.get("affiliate_slots", []):
         slots.setdefault(s.get("after", len(t["sections"])), []).append(s)
-    body = []
+
+    body = ""
     for i, s in enumerate(t["sections"], 1):
-        body.append(f"<h2>{e(s['h'])}</h2>{blocks(s['blocks'])}")
-        body += [affiliate(l, x) for x in slots.get(i, [])]
-    fc = t.get("from_counter", "").strip()
-    if fc:  # κενό → δεν εμφανίζεται
-        paras = "".join(f"<p>{inline(p)}</p>" for p in re.split(r"\n\s*\n", fc))
-        body.append(f'<div class="box me"><b>{e(ui["from_counter_h"])}</b>{paras}</div>')
+        body += part(s["h"], blocks(s["blocks"]))
+        body += "".join(affiliate(l, x) for x in slots.get(i, []))
+
+    # «Από τον πάγκο»: το γράφει μόνο η συγγραφέας. Όσο είναι κενό, δεν εμφανίζεται.
+    counter = t.get("from_counter", "").strip()
+    if counter:
+        body += part(ui["from_counter_h"], "\n".join(f"<p>{inline(p)}</p>" for p in re.split(r"\n\s*\n", counter)), "counter")
+
     w = t["when_to_ask"]
-    wbody = (f"<p>{inline(w['text'])}</p>" if w.get("text") else "") + ("<ul>" + "".join(f"<li>{inline(x)}</li>" for x in w["items"]) + "</ul>" if w.get("items") else "")
-    body.append(f'<div class="box ok"><b>{e(w["h"])}</b>{wbody}</div>')
-    srcs = "".join(f'<li><a href="{e(s["url"])}" target="_blank" rel="noopener">{e(s["name"])}</a></li>' for s in g["sources"])
-    body.append(f'<section class="src"><b>{e(ui["sources_h"])}</b><ol>{srcs}</ol></section>')
-    draft = g.get("draft", False)
-    banner = f'<div class="demo draft">{e(ui["draft_banner"])}</div>' if draft else ""
-    upd = f' · {e(ui["updated_label"])}: <time datetime="{g["updated"]}">{date_el(g["updated"])}</time>'
+    body += part(w["h"], blocks([{k: v} for k, v in (("p", w.get("text")), ("ul", w.get("items"))) if v]), "doctor")
+    sources = "".join(f'<li><a href="{e(s["url"])}" target="_blank" rel="noopener">{e(s["name"])}</a></li>\n' for s in g["sources"])
+    body += part(ui["sources_h"], f"<ol>\n{sources}</ol>", "sources")
+
+    # Δύο ακόμα οδηγοί στο τέλος: πρώτα όσοι είναι στην ίδια κατηγορία, μετά οι νεότεροι.
+    others = sorted((x for x in live(l) if x is not g), key=lambda x: x["category"] != g["category"])[:2]
+
+    author = {"@type": "Organization", "name": NAME, "url": SITE + home_url(l)}
     ld = [{"@type": "Article", "headline": t["h1"], "description": t["description"], "inLanguage": l,
            "datePublished": g["published"], "dateModified": g["updated"], "mainEntityOfPage": SITE + path,
-           "image": f"{SITE}/og.png", "articleSection": cat["name"],
-           "author": {"@type": "Organization", "name": NAME, "url": SITE + home_url(l)},
-           "publisher": {"@type": "Organization", "name": NAME, "url": SITE + home_url(l), "logo": {"@type": "ImageObject", "url": f"{SITE}/og.png"}}},
+           "image": f"{SITE}/og.png", "articleSection": cat["name"], "author": author,
+           "publisher": {**author, "logo": {"@type": "ImageObject", "url": f"{SITE}/og.png"}}},
           {"@type": "BreadcrumbList", "itemListElement": [
               {"@type": "ListItem", "position": 1, "name": NAME, "item": SITE + home_url(l)},
               {"@type": "ListItem", "position": 2, "name": cat["name"], "item": SITE + cat_url(l, g["category"])},
               {"@type": "ListItem", "position": 3, "name": t["h1"], "item": SITE + path}]}]
-    return head(l, f"{t['title']} | {NAME}", t["description"], path, ld, noindex=draft, og_type="article") + bar(l, banner) + f"""<main><article class="band"><div class="art">
+    return (head(l, f"{t['title']} | {NAME}", t["description"], path, ld, noindex=draft, og_type="article", css="odigos")
+            + top(l, ui["draft_banner"] if draft else "") + f"""<main>
+<article>
+<header class="cover">
+<picture>
+<source media="(min-width: 1101px)" srcset="{picture(g)}.webp" width="1920" height="740">
+<img src="{picture(g)}-kentro.webp" alt="" width="1456" height="740" fetchpriority="high">
+</picture>
+<div class="cover-text">
 <a class="back" href="{home_url(l)}#odigoi">{e(ui['all_guides'])}</a>
-<div class="k"><a href="{cat_url(l, g['category'])}">{e(cat['name'])}</a> · {e(ui['minutes'].format(n=minutes(t)))}</div>
 <h1>{e(t['h1'])}</h1>
-<p class="lead">{e(t['lead'])}</p>
-<div class="by">{e(ui['byline'])}{upd}</div>
-{''.join(body)}
-</div></article></main>
-""" + footer(l)
+<p>{e(t['lead'])}</p>
+<small><a href="{cat_url(l, g['category'])}">{e(cat['name'])}</a> · {e(ui['minutes'].format(n=minutes(t)))}<br>
+{e(ui['byline'])} · {e(ui['updated_label'])}: <time datetime="{g['updated']}">{date_el(g['updated'])}</time></small>
+</div>
+</header>
+<div class="band parts">
+{body}</div>
+</article>
+{tiles(l, others, ui['others_h'], 'alloi')}</main>
+""" + footer(l))
+
+
+def drawer_front(back_url, back, title, text):
+    """Το μεγάλο συρτάρι με την ετικέτα, στην αρχή κάθε κατηγορίας και στη σελίδα 404."""
+    return f"""<div class="front">
+<a class="back" href="{back_url}">{e(back)}</a>
+<div class="tag">
+<h1>{e(title)}</h1>
+<p>{e(text)}</p>
+</div>
+</div>
+"""
 
 
 def category_page(l, slug):
-    t, c = T(l), CATS[slug]["i18n"][l]
-    gs = [g for g in live(l) if g["category"] == slug]
-    soon = [p["i18n"][l] for p in C["planned"] if p["category"] == slug and p["slug"] not in {g["slug"] for g in gs} and l in p["i18n"]]
-    listing = f'<div class="grid">{"".join(card(l, g) for g in gs)}</div>' if gs else f'<p>{e(t["category_empty"])}</p>'
-    soon_html = (f'<p style="margin:30px 0 0;font-weight:700">{e(t["soon_h"])}</p><ul class="soon">'
-                 + "".join(f"<li>{e(s)}</li>" for s in soon) + "</ul>") if soon else ""
-    path = cat_url(l, slug)
+    """Η σελίδα μιας κατηγορίας."""
+    t, c, path = T(l), CATS[slug]["i18n"][l], cat_url(l, slug)
+    entries = "".join(f"""<a class="entry" href="{guide_url(l, g['slug'])}">
+<img src="{picture(g)}-kentro.webp" alt="" width="1456" height="740">
+<div>
+<h2>{e(g['i18n'][l]['h1'])}</h2>
+<p>{e(g['i18n'][l]['card'])}</p>
+<small>{info(l, g, with_cat=False)}</small>
+</div>
+</a>
+""" for g in live(l) if g["category"] == slug) or f'<p class="empty">{e(t["category_empty"])}</p>\n'
     ld = [{"@type": "CollectionPage", "name": c["name"], "description": c["description"], "url": SITE + path, "inLanguage": l}]
-    return head(l, f"{t['category_title'].format(cat=c['name'])} | {NAME}", c["description"], path, ld) + bar(l) + f"""<main><section class="band"><div class="wrap">
-<a class="back" href="{home_url(l)}#kategories">← {e(NAME)}</a>
-<h1 style="font-size:clamp(32px,4.6vw,48px);font-weight:800">{e(c['name'])}</h1>
-<p style="color:var(--mute);font-size:18px;max-width:60ch">{e(c['description'])}</p>
-{listing}
-{soon_html}
-</div></section></main>
+    return (head(l, f"{t['category_title'].format(cat=c['name'])} | {NAME}", c["description"], path, ld, css="katigoria")
+            + top(l) + "<main>\n" + drawer_front(home_url(l) + "#kategories", t["all_categories"], c["name"], c["description"])
+            + f"""<section class="band entries" aria-label="{e(t['nav_guides'])}">
+{entries}</section>
+{soon(l, slug)}<section class="band more" aria-labelledby="alles">
+<h2 id="alles">{e(t['other_categories_h'])}</h2>
+{drawers(l, skip=slug)}
+</section>
+</main>
+""" + footer(l))
+
+
+def cookies_page(l):
+    """Η σελίδα «Cookies και προσωπικά δεδομένα». Το κείμενό της είναι στο content.json, ui → cookies.
+
+    ΠΡΟΣΟΧΗ: αν μπουν στατιστικά, διαφημίσεις ή φόρμες, το κείμενο πρέπει να αλλάξει πριν δημοσιευτούν.
+    """
+    t = T(l)
+    c = t["cookies"]
+    paras = "\n".join(f"<p>{inline(p)}</p>" for p in c["text"])
+    return head(l, f"{c['title']} | {NAME}", c["description"], cookies_url(l), css="odigos") + top(l) + f"""<main>
+<article class="band plain">
+<h1>{e(c['title'])}</h1>
+{paras}
+</article>
+</main>
 """ + footer(l)
 
 
 def not_found():
+    """Η σελίδα που βγαίνει όταν μια διεύθυνση δεν υπάρχει."""
     l = LANGS[0]
     t = T(l)
-    return head(l, f"{t['nf_title']} | {NAME}", t["nf_p"], "/404.html", [], noindex=True) + bar(l) + f"""<main><section class="band"><div class="wrap" style="max-width:760px">
-<h1 style="font-size:clamp(32px,4.6vw,48px);font-weight:800">{e(t['nf_title'])}</h1>
-<p style="color:var(--mute);font-size:18px">{e(t['nf_p'])}</p>
-<a class="btn" href="{home_url(l)}">{e(t['nf_btn'])}</a>
-</div></section></main>
-""" + footer(l)
+    return (head(l, f"{t['nf_title']} | {NAME}", t["nf_p"], "/404.html", noindex=True, css="katigoria") + top(l) + "<main>\n"
+            + drawer_front(home_url(l), "← " + t["nf_btn"], t["nf_title"], t["nf_p"])
+            + f'<section class="band more">\n<h2>{e(t["categories_h"])}</h2>\n{drawers(l)}\n</section>\n</main>\n' + footer(l))
+
+
+# ---------------------------------------------------------------- 5. Αρχεία για μηχανές
 
 
 def feed():
+    """Το RSS: όποιος το παρακολουθεί μαθαίνει κάθε νέο οδηγό."""
     l = LANGS[0]
-    t = T(l)
     items = []
     for g in live(l):
         x = g["i18n"][l]
@@ -416,31 +496,57 @@ def feed():
     now = format_datetime(datetime.fromisoformat(C["updated"]).replace(hour=8, tzinfo=timezone.utc))
     return f"""<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"><channel>
-<title>{e(NAME)}</title><link>{SITE}/</link><description>{e(t['home_description'])}</description><language>{l}</language>
+<title>{e(NAME)}</title><link>{SITE}/</link><description>{e(T(l)['home_description'])}</description><language>{l}</language>
 <lastBuildDate>{now}</lastBuildDate><atom:link href="{SITE}/feed.xml" rel="self" type="application/rss+xml"/>
 {chr(10).join(items)}
 </channel></rss>
 """
 
 
-def write(rel, text):
-    f = os.path.join(ROOT, *rel.strip("/").split("/"))
-    os.makedirs(os.path.dirname(f), exist_ok=True)
-    with open(f, "w", encoding="utf-8", newline="\n") as fh:
-        fh.write(text)
+def headers():
+    """Το αρχείο _headers: κανόνες προστασίας που το Cloudflare στέλνει μαζί με κάθε σελίδα.
+
+    Content-Security-Policy = από πού επιτρέπεται να φορτώσει κάτι η σελίδα. Εδώ: μόνο από το ίδιο το site.
+      script-src      το sha256 είναι το «αποτύπωμα» του μικρού script στο head. Μόνο αυτό τρέχει.
+      frame-ancestors 'none' = κανένα άλλο site δεν μπορεί να ανοίξει το δικό μας μέσα του.
+    X-Frame-Options   το ίδιο με το frame-ancestors, για παλιούς browser.
+    Permissions-Policy  η σελίδα δεν μπορεί να ζητήσει κάμερα, μικρόφωνο ή τοποθεσία.
+
+    Αν κάποτε μπει κάτι από άλλο site (π.χ. στατιστικά), θα μπλοκαριστεί μέχρι να προστεθεί εδώ.
+    """
+    mark = base64.b64encode(hashlib.sha256(THEME_HEAD.encode()).digest()).decode()
+    csp = "; ".join([
+        "default-src 'none'", f"script-src 'self' 'sha256-{mark}'", "style-src 'self'", "font-src 'self'",
+        "img-src 'self' data:", "connect-src 'self'", "base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'"])
+    return f"""/*
+  Content-Security-Policy: {csp}
+  X-Frame-Options: DENY
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+"""
+
+
+# ---------------------------------------------------------------- 6. Έλεγχοι
 
 
 def check():
-    """Γρήγοροι έλεγχοι πριν το build: σταματά αν κάτι λείπει."""
+    """Γρήγοροι έλεγχοι πριν φτιαχτεί οτιδήποτε: σταματά με μήνυμα αν κάτι λείπει."""
     errs = []
     slugs = [g["slug"] for g in GUIDES]
     if len(slugs) != len(set(slugs)):
         errs.append("διπλό slug οδηγού")
+    for c in CATS:
+        if not os.path.exists(os.path.join(ROOT, "rafia", c + ".webp")):
+            errs.append(f"κατηγορία {c}: λείπει η εικόνα rafia/{c}.webp")
     for g in GUIDES:
+        if not re.fullmatch(r"[a-z0-9-]+", g["slug"]) or g["slug"] in RESERVED or g["slug"] in CATS:
+            errs.append(f"{g['slug']}: το slug θέλει μόνο μικρά λατινικά, αριθμούς και παύλες, και να μην είναι όνομα φακέλου ή κατηγορίας")
         if g["category"] not in CATS:
             errs.append(f"{g['slug']}: άγνωστη κατηγορία {g['category']}")
         if len(g.get("sources", [])) < 3:
             errs.append(f"{g['slug']}: λιγότερες από 3 πηγές")
+        for s in g.get("sources", []):
+            if not s["url"].startswith("https://"):
+                errs.append(f"{g['slug']}: η πηγή «{s['name']}» δεν ξεκινά από https://")
         for l, t in g["i18n"].items():
             for k in ("title", "description", "h1", "card", "lead", "sections", "when_to_ask"):
                 if not t.get(k):
@@ -451,10 +557,35 @@ def check():
         raise SystemExit("Σφάλματα στο content.json:\n- " + "\n- ".join(errs))
 
 
+# ---------------------------------------------------------------- 7. Εκτέλεση
+
+
+def write(rel, text):
+    """Γράφει ένα αρχείο μέσα στον φάκελο του site και φτιάχνει τους φακέλους που λείπουν."""
+    f = os.path.join(ROOT, *rel.strip("/").split("/"))
+    os.makedirs(os.path.dirname(f), exist_ok=True)
+    with open(f, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(text)
+
+
+def fill_alts():
+    """Σημειώνει ποιες σελίδες είναι η ίδια σελίδα σε άλλη γλώσσα."""
+    for g in GUIDES:
+        ls = [l for l in LANGS if l in g["i18n"]]
+        for l in ls:
+            ALT_PATHS[guide_url(l, g["slug"])] = [(x, guide_url(x, g["slug"])) for x in ls]
+    for l in LANGS:
+        ALT_PATHS[home_url(l)] = [(x, home_url(x)) for x in LANGS]
+        ALT_PATHS[cookies_url(l)] = [(x, cookies_url(x)) for x in LANGS]
+        for s in CATS:
+            ALT_PATHS[cat_url(l, s)] = [(x, cat_url(x, s)) for x in LANGS]
+
+
 def main():
     check()
+    fill_alts()
     write("favicon.svg", FAVICON)
-    urls = []  # (path, lastmod)
+    urls = []  # (διεύθυνση, πότε άλλαξε), για το sitemap
     for l in LANGS:
         write(home_url(l) + "index.html", home(l))
         urls.append((home_url(l), C["updated"]))
@@ -466,9 +597,12 @@ def main():
             if l not in g["i18n"]:
                 continue
             write(guide_url(l, g["slug"]) + "index.html", guide_page(l, g))
-            if not g.get("draft"):
+            if not g.get("draft"):  # τα πρόχειρα δεν μπαίνουν στο sitemap
                 urls.append((guide_url(l, g["slug"]), g["updated"]))
+        write(cookies_url(l) + "index.html", cookies_page(l))
+        urls.append((cookies_url(l), T(l)["cookies"]["updated"]))
     write("404.html", not_found())
+    write("_headers", headers())
     sm = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
     sm += [f"<url><loc>{SITE}{p}</loc><lastmod>{d}</lastmod></url>" for p, d in urls]
     write("sitemap.xml", "\n".join(sm + ["</urlset>\n"]))
@@ -478,20 +612,8 @@ def main():
     print(f"OK: {', '.join(LANGS)} · {n} οδηγοί, {len(GUIDES) - n} πρόχειροι · public={PUBLIC} · affiliate={AFFILIATE}")
 
 
-def fill_alts():
-    for g in GUIDES:
-        ls = [l for l in LANGS if l in g["i18n"]]
-        for l in ls:
-            ALT_PATHS[guide_url(l, g["slug"])] = [(x, guide_url(x, g["slug"])) for x in ls]
-    for l in LANGS:
-        ALT_PATHS[home_url(l)] = [(x, home_url(x)) for x in LANGS]
-        for s in CATS:
-            ALT_PATHS[cat_url(l, s)] = [(x, cat_url(x, s)) for x in LANGS]
-
-
 if __name__ == "__main__":
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")  # ελληνικά και στην κονσόλα των Windows
         sys.stderr.reconfigure(encoding="utf-8")
-    fill_alts()
     main()

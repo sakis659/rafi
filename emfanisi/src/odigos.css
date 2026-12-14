@@ -1,0 +1,290 @@
+/*
+  odigos.css: η εμφάνιση των οδηγών.
+
+  Φορτώνει μετά το style.css, που δίνει χρώματα, γράμματα, μενού και υποσέλιδο.
+  Εδώ είναι μόνο ό,τι χρειάζεται παραπάνω ένας οδηγός.
+
+  Σειρά: εξώφυλλο, ενότητες, πίνακας, "από τον πάγκο", "πότε ρωτάς γιατρό", πηγές,
+  σκέτη σελίδα κειμένου, μικρές οθόνες.
+*/
+
+/* ---------- Εξώφυλλο: κείμενο μπροστά στο ράφι ---------- */
+
+/* Η εικόνα είναι βγαλμένη από το 3D της αρχικής, με το ίδιο κάδρο. Γι' αυτό ο οδηγός
+   μοιάζει συνέχεια της αρχικής, αλλά φορτώνει αμέσως, χωρίς 3D. Ποια εικόνα θα μπει το
+   διαλέγει το build.py (δες τη συνάρτηση picture). */
+.cover {
+  position: relative;
+  display: grid;
+  align-items: center;
+  min-height: 38.5vw; /* ίδια αναλογία με την εικόνα, για να μην κόβεται το προϊόν */
+  padding: 32px 0;
+  color: var(--on-wall);
+  background: #1b5a41; /* το χρώμα του τοίχου στην εικόνα */
+}
+
+.cover img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: right center;
+}
+
+.cover-text {
+  display: grid;
+  justify-items: start;
+  gap: 18px;
+  position: relative; /* μπροστά από την εικόνα */
+  width: var(--stage-width);
+  margin-inline: auto;
+}
+
+/* Το κείμενο μένει αριστερά από τα προϊόντα. */
+.cover-text > * {
+  max-width: min(42%, max(500px, 32vw));
+  margin: 0;
+}
+
+.cover h1 {
+  font-size: clamp(1.85rem, 3.3vw, 4.4rem);
+}
+
+.cover p {
+  max-width: min(38%, max(450px, 27vw));
+  font-size: clamp(1.12rem, 1.15vw, 1.7rem);
+  color: var(--on-wall-soft);
+  text-wrap: pretty;
+}
+
+.cover small {
+  font-size: 1rem;
+  color: var(--on-wall-soft);
+}
+
+.cover a {
+  color: #ffd08a;
+}
+
+.back {
+  padding: 8px 0;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.back:hover {
+  text-decoration: underline;
+}
+
+/* ---------- Ενότητες ---------- */
+
+.parts {
+  padding: clamp(24px, 4vw, 56px) 0 clamp(56px, 7vw, 96px);
+}
+
+.part {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 16px 56px;
+  padding: clamp(28px, 3.4vw, 44px) 0;
+  border-bottom: 1px solid var(--line);
+}
+
+/* Η τελευταία ενότητα πριν από ένα πλαίσιο δεν χρειάζεται γραμμή. */
+.part:has(+ .doctor):not(.counter),
+.part:has(+ .counter) {
+  border: 0;
+  padding-bottom: 0;
+}
+
+.part h2 {
+  font-size: clamp(1.45rem, 2.2vw, 1.9rem);
+  line-height: 1.15;
+}
+
+.part p {
+  margin: 0;
+}
+
+/* Απόσταση ανάμεσα σε παραγράφους, λίστες και πίνακες της ίδιας ενότητας.
+   Το "* + *" σημαίνει: κάθε στοιχείο που έχει άλλο στοιχείο πριν από αυτό. */
+.part > div > * + * {
+  margin-top: 22px;
+}
+
+/* Μέχρι 66 γράμματα στη γραμμή, για να διαβάζεται ξεκούραστα. */
+.part p,
+.part ul {
+  max-width: 66ch;
+  font-size: 1.08rem;
+  text-wrap: pretty;
+}
+
+.part ul {
+  margin-bottom: 0;
+  padding-left: 1.2em;
+}
+
+.part li + li {
+  margin-top: 12px;
+}
+
+/* Η κουκκίδα κάθε γραμμής, στο χρώμα του ξύλου. */
+.part li::marker {
+  color: light-dark(#b4600f, var(--amber));
+}
+
+/* ---------- Πίνακας ---------- */
+
+.part table {
+  width: 100%;
+  max-width: 600px;
+  border-collapse: collapse;
+}
+
+/* Η πρώτη λίστα ξεκινά στο ίδιο ύψος με τον τίτλο της ενότητας. */
+.part > div > ul:first-child {
+  margin-top: 0;
+}
+
+/* Αν ένας πίνακας δεν χωρά στο κινητό, σκρολάρει μόνο αυτός και όχι όλη η σελίδα. */
+.tbl {
+  overflow-x: auto;
+}
+
+.part th,
+.part td {
+  padding: 12px 16px 12px 0;
+  text-align: left;
+  vertical-align: baseline;
+  border-bottom: 1px solid var(--line);
+}
+
+.part th {
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.part tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+/* Οι αριθμοί είναι αυτό που ψάχνει το μάτι, γι' αυτό είναι μεγάλοι.
+   tabular-nums: όλα τα ψηφία έχουν ίδιο πλάτος και στοιχίζονται. */
+.part td.n {
+  font-size: 1.35rem;
+  font-weight: 750;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Από τον πάγκο ---------- */
+
+/* Η γνώμη της συγγραφέως, πάνω σε χάρτινη ετικέτα με ορειχάλκινο πλαίσιο, όπως στα συρτάρια. */
+.counter {
+  margin-top: clamp(28px, 3.4vw, 44px);
+  padding: clamp(24px, 3.4vw, 44px);
+  color: #2f2b23;
+  background: #fffdf8;
+  border: 4px solid #c9a253;
+  border-radius: 10px;
+}
+
+/* ---------- Πότε ρωτάς γιατρό ---------- */
+
+/* Το πιο σημαντικό σημείο του οδηγού: γεμάτο πράσινο, για να μη το προσπεράσει κανείς. */
+.doctor {
+  margin-top: clamp(28px, 3.4vw, 44px);
+  padding: clamp(24px, 3.4vw, 44px);
+  color: var(--on-wall);
+  background: var(--wall);
+  border: 0;
+  border-radius: 10px;
+}
+
+.doctor h2 {
+  color: var(--on-wall-accent);
+}
+
+.doctor li::marker {
+  color: var(--on-wall-accent);
+}
+
+/* ---------- Πηγές ---------- */
+
+.sources {
+  border: 0;
+  padding-bottom: 0;
+}
+
+.sources ol {
+  margin: 0;
+  padding-left: 1.4em;
+}
+
+.sources li {
+  overflow-wrap: anywhere;
+}
+
+.sources a,
+.affiliate a {
+  color: light-dark(#8f4a08, #f0b163);
+}
+
+/* ---------- Σκέτη σελίδα κειμένου (cookies) ---------- */
+
+.plain {
+  padding: clamp(40px, 6vw, 88px) 0 clamp(64px, 8vw, 110px);
+}
+
+.plain h1 {
+  font-size: clamp(2rem, 4.4vw, 3.4rem);
+  margin-bottom: 32px;
+}
+
+.plain p {
+  max-width: 66ch;
+  margin: 0 0 20px;
+  font-size: 1.1rem;
+  text-wrap: pretty;
+}
+
+/* ---------- Μικρές οθόνες ---------- */
+
+/* Κείμενο πάνω, ράφι από κάτω. Χρησιμοποιεί την εικόνα με το προϊόν στο κέντρο. */
+@media (max-width: 1100px) {
+  .cover {
+    min-height: 0;
+    padding: 20px 0 0;
+  }
+
+  /* Η εικόνα σε δικό της κομμάτι, κάτω από το κείμενο.
+     Το mask σβήνει απαλά την πάνω άκρη της, για να μη φαίνεται η ένωση με τον τοίχο. */
+  .cover picture {
+    order: 1;
+  }
+
+  .cover img {
+    position: static;
+    display: block;
+    height: clamp(230px, 50.8vw, 460px);
+    object-position: center;
+    mask-image: linear-gradient(transparent, #000 60px);
+  }
+
+  .cover-text > *,
+  .cover p {
+    max-width: 640px;
+  }
+
+  .cover h1 {
+    font-size: clamp(1.75rem, 6vw, 3rem);
+  }
+}
+
+@media (max-width: 700px) {
+  .part {
+    grid-template-columns: 1fr;
+  }
+}
