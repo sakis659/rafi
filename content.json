@@ -1,7 +1,7 @@
 {
   "name": "Ράφι",
   "site": "https://rafi-82r.pages.dev",
-  "updated": "2026-12-16",
+  "updated": "2026-12-18",
   "public": true,
   "affiliate_enabled": false,
   "languages": ["el"],
@@ -249,9 +249,9 @@
     {
       "slug": "moro-protos-minas",
       "category": "moro",
-      "draft": true,
-      "published": "2026-12-16",
-      "updated": "2026-12-16",
+      "draft": false,
+      "published": "2026-12-18",
+      "updated": "2026-12-18",
       "i18n": {
         "el": {
           "title": "Νεογέννητο: τι χρειάζεται το μωρό τον πρώτο μήνα",
