@@ -1,7 +1,7 @@
 {
   "name": "Ράφι",
   "site": "https://rafi-82r.pages.dev",
-  "updated": "2026-12-23",
+  "updated": "2026-12-29",
   "public": true,
   "affiliate_enabled": false,
   "languages": ["el"],
@@ -425,9 +425,9 @@
     {
       "slug": "retinoli",
       "category": "systatika",
-      "draft": true,
-      "published": "2026-12-23",
-      "updated": "2026-12-23",
+      "draft": false,
+      "published": "2026-12-29",
+      "updated": "2026-12-29",
       "i18n": {
         "el": {
           "title": "Ρετινόλη για αρχάριους: πώς ξεκινάς χωρίς ερεθισμό",
